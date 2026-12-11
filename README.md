@@ -20,7 +20,7 @@ RAINBOW, 🌈
 PIP
 ```
 
-No account or backend is needed. Custom dictionaries and the FreeType draft stay in the browser where you created them.
+Use **EN / DE** on the picker to switch between English and German practice words. No account or backend is needed. Your language choice, custom dictionaries, and FreeType draft stay in your browser.
 
 ## Run locally
 

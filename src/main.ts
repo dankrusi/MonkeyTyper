@@ -7,6 +7,7 @@ import { builtins, type Dictionary } from './dictionaries';
 import { icon } from './icons';
 import { mountKeyboard } from './keyboard';
 import { mountPip } from './pip';
+import { locales, type Language } from './locales';
 
 const safe = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const read = <T,>(name: string, fallback: T): T => {
@@ -19,10 +20,11 @@ const save = (name: string, value: unknown) => {
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const lettersOf = (text: string) => Array.from(segmenter.segment(text), ({ segment }) => segment);
-const normalize = (text: string) => text.normalize('NFC').toUpperCase();
+const normalize = (text: string) => text.normalize('NFC').replaceAll('ß', 'ẞ').toUpperCase();
 
+let language: Language = read<string>('language', 'en') === 'de' ? 'de' : 'en';
 let custom = read<Dictionary[]>('dictionaries', []);
-let selected = builtins[0];
+let selected = builtins[language][0];
 let mode: 'menu' | 'practice' | 'free' = 'menu';
 let wordIndex = 0;
 let position = 0;
@@ -33,23 +35,30 @@ let errorTimer: ReturnType<typeof setTimeout> | undefined;
 let editing: string | undefined;
 let opener: HTMLButtonElement | null = null;
 
-const dictionaries = () => [...builtins, ...custom];
+const dictionaries = () => [...builtins[language], ...custom];
+const copy = () => locales[language];
 const word = () => selected.words[wordIndex];
 const celebrationTime = 2200;
 
 $('#app').innerHTML = `
   <main>
     <section class="menu" id="menu" aria-labelledby="menu-title">
+      <div class="menu-actions">
+        <div class="language-toggle" id="language-toggle" role="group">
+          <button type="button" data-language="en" lang="en" aria-label="English">EN</button>
+          <button type="button" data-language="de" lang="de" aria-label="Deutsch">DE</button>
+        </div>
+        <button class="icon-button" id="settings" type="button">${icon('gear-six')}</button>
+      </div>
       <div class="picker">
         <img class="picker-bird" src="${bird}" alt="">
-        <h1 id="menu-title" tabindex="-1">Which dictionary?</h1>
+        <h1 id="menu-title" tabindex="-1"></h1>
         <div class="dictionary-list" id="dictionary-list"></div>
       </div>
-      <button class="icon-button settings-button" id="settings" type="button" aria-label="Settings" title="Settings">${icon('gear-six')}</button>
     </section>
-    <section id="session" class="session" hidden aria-label="Typing">
-      <button type="button" id="back" class="icon-button back" aria-label="Back to dictionaries" title="Back to dictionaries">${icon('arrow-left')}</button>
-      <section id="practice" class="stage" aria-label="Current word" tabindex="-1">
+    <section id="session" class="session" hidden>
+      <button type="button" id="back" class="icon-button back">${icon('arrow-left')}</button>
+      <section id="practice" class="stage" tabindex="-1">
         <span class="spark spark-one" aria-hidden="true">✦</span><span class="spark spark-two" aria-hidden="true">✧</span><span class="spark spark-three" aria-hidden="true">✦</span>
         <div class="word-area" id="word-area">
           <span class="word-emoji" id="word-emoji" aria-hidden="true"></span>
@@ -57,24 +66,24 @@ $('#app').innerHTML = `
         </div>
         <div class="pip" aria-hidden="true"><div class="pip-ground"></div><div class="pip-facing"><div class="pip-flight">${pip}</div></div></div>
         <span class="sr-only" id="announcement" role="status"></span>
-        <input id="touch-input" class="sr-only" type="text" tabindex="-1" aria-label="Type the practice word" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="touch-input" class="sr-only" type="text" tabindex="-1" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false">
         <div id="keyboard" class="keyboard" hidden></div>
       </section>
       <section class="notepad" id="free" hidden aria-label="FreeType">
-        <textarea id="pad" spellcheck="false" aria-label="FreeType notepad"></textarea>
+        <textarea id="pad" spellcheck="false"></textarea>
       </section>
     </section>
   </main>
   <dialog id="settings-dialog" aria-labelledby="settings-title">
-    <div class="dialog-head"><h2 id="settings-title">Dictionaries</h2><button type="button" class="icon-button" id="close-settings" aria-label="Close settings">${icon('x')}</button></div>
+    <div class="dialog-head"><h2 id="settings-title"></h2><button type="button" class="icon-button" id="close-settings">${icon('x')}</button></div>
     <div id="manage-list"></div>
     <form id="dictionary-form">
-      <h3 id="form-title">New dictionary</h3>
-      <label for="dict-name">Name</label><input required maxlength="36" id="dict-name">
-      <label for="dict-words">Words <small>One per line. Add an optional emoji after a comma.</small></label>
-      <textarea required id="dict-words" rows="5" maxlength="6000" placeholder="DOG, 🐶&#10;PARK, 🌳&#10;HOME, 🏠"></textarea>
+      <h3 id="form-title"></h3>
+      <label for="dict-name" id="name-label"></label><input required maxlength="36" id="dict-name">
+      <label for="dict-words"><span id="words-label"></span> <small id="word-instructions"></small></label>
+      <textarea required id="dict-words" rows="5" maxlength="6000"></textarea>
       <p class="error" id="form-error" role="alert"></p>
-      <div class="form-actions"><button class="secondary" id="new-dict" type="button" hidden>Cancel edit</button><button class="primary" type="submit">Save dictionary</button></div>
+      <div class="form-actions"><button class="secondary" id="new-dict" type="button" hidden></button><button class="primary" id="save-dict" type="submit"></button></div>
     </form>
   </dialog>
 `;
@@ -85,6 +94,39 @@ const pad = $<HTMLTextAreaElement>('#pad');
 const birdMotion = mountPip($('#practice'), $('.pip'));
 // Kept hidden for now so the physical keyboard is the focus of the game.
 const keyboard = mountKeyboard($('#keyboard'), typeKey);
+
+function renderLanguage() {
+  const t = copy();
+  document.documentElement.lang = language;
+  document.title = t.title;
+  $('#menu-title').textContent = t.choose;
+  $('#language-toggle').setAttribute('aria-label', t.language);
+  $('#language-toggle').querySelectorAll<HTMLButtonElement>('button').forEach((button) => {
+    button.setAttribute('aria-pressed', String(button.dataset.language === language));
+  });
+  for (const [id, label] of Object.entries({
+    settings: t.settings, back: t.back, session: t.typing, practice: t.currentWord,
+    'touch-input': t.wordInput, pad: t.notepad, 'close-settings': t.close,
+  })) $('#' + id).setAttribute('aria-label', label);
+  $('#settings').title = t.settings;
+  $('#back').title = t.back;
+  $('#settings-title').textContent = t.dictionaries;
+  $('#name-label').textContent = t.name;
+  $('#words-label').textContent = t.words;
+  $('#word-instructions').textContent = t.instructions;
+  $<HTMLTextAreaElement>('#dict-words').placeholder = t.examples;
+  $('#new-dict').textContent = t.cancel;
+  $('#save-dict').textContent = t.save;
+  renderDictionaryList();
+}
+
+$('#language-toggle').addEventListener('click', (event) => {
+  const next = (event.target as HTMLElement).closest('button')?.dataset.language;
+  if ((next !== 'en' && next !== 'de') || next === language) return;
+  language = next;
+  save('language', language);
+  renderLanguage();
+});
 
 function renderDictionaryList() {
   $('#dictionary-list').innerHTML = dictionaries().map((dict, i) => `
@@ -117,7 +159,7 @@ function resetWord() {
   position = 0;
   birdMotion.stopCheer();
   renderWord();
-  $('#announcement').textContent = `Type ${word().text}.`;
+  $('#announcement').textContent = copy().type(word().text);
 }
 
 function nextWord(skip = false) {
@@ -135,7 +177,7 @@ function eraseLetter() {
   birdMotion.stopCheer();
   renderWord();
   const expected = lettersOf(word().text)[position];
-  $('#announcement').textContent = `Try ${expected === ' ' ? 'Space' : expected}.`;
+  $('#announcement').textContent = copy().try(expected);
 }
 
 function typeKey(raw: string) {
@@ -146,7 +188,7 @@ function typeKey(raw: string) {
   if (key !== chars[position]) {
     wrong = key;
     renderWord();
-    $('#announcement').textContent = `Try ${chars[position] === ' ' ? 'Space' : chars[position]}.`;
+    $('#announcement').textContent = copy().try(chars[position]);
     errorTimer = setTimeout(() => { wrong = ''; renderWord(); }, 450);
     return;
   }
@@ -155,7 +197,7 @@ function typeKey(raw: string) {
   renderWord();
   if (completed) {
     birdMotion.fly(true);
-    $('#announcement').textContent = `Well done! You typed ${word().text}.`;
+    $('#announcement').textContent = copy().done(word().text);
     nextTimer = setTimeout(nextWord, celebrationTime);
   }
 }
@@ -257,14 +299,14 @@ pad.addEventListener('input', () => save('notepad', pad.value));
 function renderManage() {
   $('#manage-list').innerHTML = custom.map((dict) => `<div class="manage-item">
     <span>${safe(dict.name)}</span>
-    <button type="button" class="icon-button" data-edit="${safe(dict.id)}" aria-label="Edit ${safe(dict.name)}">${icon('pencil-simple')}</button>
-    <button type="button" class="icon-button" data-remove="${safe(dict.id)}" aria-label="Delete ${safe(dict.name)}">${icon('trash')}</button>
+    <button type="button" class="icon-button" data-edit="${safe(dict.id)}" aria-label="${safe(copy().edit(dict.name))}">${icon('pencil-simple')}</button>
+    <button type="button" class="icon-button" data-remove="${safe(dict.id)}" aria-label="${safe(copy().delete(dict.name))}">${icon('trash')}</button>
   </div>`).join('');
 }
 
 function resetForm(dict?: Dictionary) {
   editing = dict?.id;
-  $('#form-title').textContent = dict ? 'Edit dictionary' : 'New dictionary';
+  $('#form-title').textContent = dict ? copy().editDictionary : copy().newDictionary;
   $<HTMLInputElement>('#dict-name').value = dict?.name ?? '';
   $<HTMLTextAreaElement>('#dict-words').value = dict?.words.map(({text, emoji}) => emoji ? `${text}, ${emoji}` : text).join('\n') ?? '';
   $('#new-dict').hidden = !dict;
@@ -283,7 +325,7 @@ $('#manage-list').addEventListener('click', (event) => {
   const dict = custom.find(({ id }) => id === (button?.dataset.edit ?? button?.dataset.remove));
   if (!dict) return;
   if (button?.dataset.edit) { resetForm(dict); $('#dict-name').focus(); }
-  else if (window.confirm(`Delete “${dict.name}”?`)) {
+  else if (window.confirm(copy().confirm(dict.name))) {
     custom = custom.filter(({ id }) => id !== dict.id);
     save('dictionaries', custom);
     if (editing === dict.id) resetForm();
@@ -301,9 +343,9 @@ $('#dictionary-form').addEventListener('submit', (event) => {
     return { text: normalize(text.trim().replace(/\s+/g, ' ')), emoji: emoji.join(',').trim() || undefined };
   });
   const error = $('#form-error');
-  if (!name || !entries.length) { error.textContent = 'Add a name and at least one word.'; return; }
+  if (!name || !entries.length) { error.textContent = copy().missing; return; }
   const bad = entries.findIndex(({text, emoji}) => !/^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N} '\u2019-]*$/u.test(text) || lettersOf(text).length > 20 || (emoji && (lettersOf(emoji).length > 3 || !/[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u.test(emoji))));
-  if (bad >= 0) { error.textContent = `Check entry ${bad + 1}. Use up to 20 letters, numbers, spaces, hyphens, or apostrophes and an optional emoji after the comma.`; return; }
+  if (bad >= 0) { error.textContent = copy().invalid(bad + 1); return; }
   const id = editing ?? crypto.randomUUID();
   const dict = { id, name, emoji: '📚', words: entries };
   custom = editing ? custom.map((item) => item.id === id ? dict : item) : [...custom, dict];
@@ -312,4 +354,4 @@ $('#dictionary-form').addEventListener('submit', (event) => {
   settings.close();
 });
 
-renderDictionaryList();
+renderLanguage();

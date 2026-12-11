@@ -26,8 +26,15 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px
 }
 .icon-button:hover { background: #f0e9fc; }
 
-.menu { min-height: 100dvh; display: grid; place-items: center; padding: 56px 22px 44px; }
-.settings-button { position: fixed; right: clamp(12px, 3vw, 30px); top: clamp(12px, 3vw, 30px); z-index: 2; }
+.menu { min-height: 100dvh; display: grid; place-items: center; padding: 76px 22px 44px; }
+.menu-actions {
+  position: fixed; right: clamp(12px, 3vw, 30px); top: clamp(12px, 3vw, 30px); z-index: 2;
+  display: flex; gap: 8px;
+}
+.language-toggle { display: flex; align-items: stretch; padding: 3px; background: var(--paper); border: 1px solid #e1d7ea; border-radius: 14px; }
+.language-toggle button { border: 0; min-width: 36px; padding: 0 6px; border-radius: 10px; background: transparent; color: #625d72; font-size: .85rem; font-weight: 650; }
+.language-toggle button:hover { background: #f0e9fc; }
+.language-toggle button[aria-pressed="true"] { color: #563493; background: #eadcfb; }
 .picker { width: min(100%, 640px); display: grid; justify-items: center; }
 .picker-bird { width: clamp(86px, 13vw, 135px); transform: rotate(-5deg); }
 h1 { font: 600 clamp(32px, 7vw, 63px)/1.05 var(--heading); letter-spacing: -.045em; margin: 5px 0 25px; text-align: center; }

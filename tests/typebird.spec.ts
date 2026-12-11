@@ -147,3 +147,31 @@ test('Pip crosses the stage and lands at different heights', async ({ page }) =>
   expect(mobile.x).toBeGreaterThan(180);
   expect(mobile.x + mobile.width).toBeLessThan(360);
 });
+
+test('switches between English and German dictionaries and remembers the choice', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Deutsch' }).click();
+  await expect(page.getByRole('heading', { name: 'Welches Wörterbuch?' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+  await page.getByRole('button', { name: 'Tiere', exact: true }).click();
+  await expect(page.locator('#word')).toHaveAttribute('aria-label', 'FUCHS');
+  await expect(page.locator('#word-emoji')).toHaveText('🦊');
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Enter');
+  await expect(page.locator('#word')).toHaveAttribute('aria-label', 'BÄR');
+  await page.keyboard.press('B');
+  // Playwright's virtual keyboard uses a US layout, so simulate a German key.
+  await page.locator('#practice').dispatchEvent('keydown', { key: 'ä', bubbles: true });
+  await page.keyboard.press('R');
+  await expect(page.locator('#announcement')).toHaveText('Gut gemacht! Du hast BÄR getippt.');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Deutsch' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Wörterbücher' })).toBeVisible();
+  await page.getByRole('button', { name: 'Einstellungen schliessen' }).click();
+  await page.getByRole('button', { name: 'English' }).click();
+  await expect(page.getByRole('heading', { name: 'Which dictionary?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Animals' }).click();
+  await expect(page.locator('#word')).toHaveAttribute('aria-label', 'FOX');
+});
