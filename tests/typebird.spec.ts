@@ -105,3 +105,45 @@ test('marks mistakes, undoes letters and skips without a stale celebration timer
   await page.clock.fastForward(2500);
   await expect(page.locator('#word')).toHaveAttribute('aria-label', 'CAT');
 });
+
+test('Pip crosses the stage and lands at different heights', async ({ page }) => {
+  await page.setViewportSize({ width: 1060, height: 700 });
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => Promise.reject(new Error('Fullscreen unavailable in this test'));
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Animals' }).click();
+  const pip = page.locator('.pip');
+  const home = (await pip.boundingBox())!;
+  await expect(pip).toHaveAttribute('data-perch', 'left-low');
+
+  await page.keyboard.type('fox');
+  await expect(pip).toHaveClass(/is-flying/);
+  await expect(pip).toHaveAttribute('data-perch', 'right-low');
+  const apex = await pip.evaluate((bird) => {
+    bird.getAnimations()[0].currentTime = 546;
+    const { x, y } = bird.getBoundingClientRect();
+    return { x, y };
+  });
+  expect(apex.x).toBeGreaterThan(home.x + 100);
+  expect(apex.y).toBeLessThan(home.y - 100);
+  await expect(pip).not.toHaveClass(/is-flying/);
+  const right = (await pip.boundingBox())!;
+  expect(right.x).toBeGreaterThan(home.x + 400);
+  expect(Math.abs(right.y - home.y)).toBeLessThan(5);
+
+  await page.keyboard.press('Enter');
+  await expect(pip).toHaveAttribute('data-perch', 'left-high');
+  await expect(pip).not.toHaveClass(/is-flying/);
+  const high = (await pip.boundingBox())!;
+  expect(Math.abs(high.x - home.x)).toBeLessThan(5);
+  expect(high.y).toBeLessThan(home.y - 150);
+
+  await page.setViewportSize({ width: 360, height: 700 });
+  await page.keyboard.press('Enter');
+  await expect(pip).toHaveAttribute('data-perch', 'right-mid');
+  await expect(pip).not.toHaveClass(/is-flying/);
+  const mobile = (await pip.boundingBox())!;
+  expect(mobile.x).toBeGreaterThan(180);
+  expect(mobile.x + mobile.width).toBeLessThan(360);
+});

@@ -1,6 +1,6 @@
 # Typebird
 
-A little fullscreen typing game for kids. Pick a dictionary, find the letters on your keyboard, and watch Pip the bird flap and clap when you finish a word.
+A little fullscreen typing game for kids. Pick a dictionary, find the letters on your keyboard, and watch Pip fly across the screen and clap when you finish a word.
 
 **[Play Typebird](https://dankrusi.github.io/MonkeyTyper/)**
 

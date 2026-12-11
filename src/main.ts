@@ -6,6 +6,7 @@ import pip from './pip.svg?raw';
 import { builtins, type Dictionary } from './dictionaries';
 import { icon } from './icons';
 import { mountKeyboard } from './keyboard';
+import { mountPip } from './pip';
 
 const safe = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const read = <T,>(name: string, fallback: T): T => {
@@ -54,7 +55,7 @@ $('#app').innerHTML = `
           <span class="word-emoji" id="word-emoji" aria-hidden="true"></span>
           <div id="word" class="word"></div>
         </div>
-        <div class="pip" aria-hidden="true"><div class="pip-ground"></div><div class="pip-flight">${pip}</div></div>
+        <div class="pip" aria-hidden="true"><div class="pip-ground"></div><div class="pip-facing"><div class="pip-flight">${pip}</div></div></div>
         <span class="sr-only" id="announcement" role="status"></span>
         <input id="touch-input" class="sr-only" type="text" tabindex="-1" aria-label="Type the practice word" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false">
         <div id="keyboard" class="keyboard" hidden></div>
@@ -81,6 +82,7 @@ $('#app').innerHTML = `
 const settings = $<HTMLDialogElement>('#settings-dialog');
 const touch = $<HTMLInputElement>('#touch-input');
 const pad = $<HTMLTextAreaElement>('#pad');
+const birdMotion = mountPip($('#practice'), $('.pip'));
 // Kept hidden for now so the physical keyboard is the focus of the game.
 const keyboard = mountKeyboard($('#keyboard'), typeKey);
 
@@ -113,13 +115,15 @@ function resetWord() {
   completed = false;
   wrong = '';
   position = 0;
+  birdMotion.stopCheer();
   renderWord();
   $('#announcement').textContent = `Type ${word().text}.`;
 }
 
-function nextWord() {
+function nextWord(skip = false) {
   wordIndex = (wordIndex + 1) % selected.words.length;
   resetWord();
+  if (skip) birdMotion.fly(false);
 }
 
 function eraseLetter() {
@@ -128,6 +132,7 @@ function eraseLetter() {
   if (position) position--;
   completed = false;
   wrong = '';
+  birdMotion.stopCheer();
   renderWord();
   const expected = lettersOf(word().text)[position];
   $('#announcement').textContent = `Try ${expected === ' ' ? 'Space' : expected}.`;
@@ -149,6 +154,7 @@ function typeKey(raw: string) {
   completed = ++position === chars.length;
   renderWord();
   if (completed) {
+    birdMotion.fly(true);
     $('#announcement').textContent = `Well done! You typed ${word().text}.`;
     nextTimer = setTimeout(nextWord, celebrationTime);
   }
@@ -167,6 +173,7 @@ function start(dict?: Dictionary) {
   if (dict) {
     selected = dict;
     wordIndex = 0;
+    birdMotion.reset();
     resetWord();
     $('#practice').focus({ preventScroll: true });
   } else {
@@ -214,7 +221,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest('button')) {
     event.preventDefault();
-    if (!event.repeat) nextWord();
+    if (!event.repeat) nextWord(true);
     return;
   }
   if (event.target === touch || event.repeat) return;
@@ -239,7 +246,7 @@ touch.addEventListener('beforeinput', (event) => {
   if (event.inputType === 'deleteContentBackward' || event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph') {
     event.preventDefault();
     if (event.inputType === 'deleteContentBackward') eraseLetter();
-    else nextWord();
+    else nextWord(true);
   }
 });
 

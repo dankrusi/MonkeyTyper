@@ -60,7 +60,7 @@ h1:focus { outline: none; }
 }
 .stage:focus { outline: none; }
 .word-area {
-  position: relative; z-index: 1; display: grid; justify-items: center; align-content: center;
+  position: relative; z-index: 2; display: grid; justify-items: center; align-content: center;
   min-height: 100dvh; padding: 64px 5vw 100px;
 }
 .word-emoji {
@@ -95,10 +95,13 @@ h1:focus { outline: none; }
 .spark-one { top: 26%; right: 27%; font-size: clamp(17px, 2.5vw, 35px); }
 .spark-two { top: 43%; right: 12%; font-size: clamp(19px, 3vw, 41px); color: #95ad79; }
 .spark-three { top: 33%; left: 19%; font-size: clamp(13px, 1.8vw, 22px); color: #9cab7c; }
-.pip { width: clamp(96px, 20vw, 238px); position: absolute; bottom: clamp(14px, 5dvh, 54px); left: clamp(13px, 6vw, 84px); z-index: 2; pointer-events: none; }
+.pip { width: min(clamp(96px, 20vw, 238px), 35dvh); position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; }
+.pip-facing { position: relative; }
 .pip-flight { position: relative; transform: rotate(-5deg); transform-origin: 45% 92%; }
 .pip-flight svg { width: 100%; display: block; overflow: visible; }
-.pip-ground { background: #a3ba914a; width: 70%; height: 8%; position: absolute; border-radius: 50%; bottom: 2%; left: 12%; }
+.pip-ground { background: #a3ba914a; width: 70%; height: 8%; position: absolute; border-radius: 50%; bottom: 2%; left: 15%; transition: opacity .18s; }
+.pip.is-flying .pip-ground, .pip:not([data-height="low"]) .pip-ground { opacity: 0; }
+.pip:not([data-height="low"]):not(.is-flying):not(.is-cheering) .pip-flight { animation: pip-hover 3.1s ease-in-out infinite; }
 .pip-eye { transform-origin: 149px 70px; animation: pip-blink 7s ease-in-out infinite; }
 .pip-tail { transform-origin: 65px 102px; }
 .pip-feet { transform-origin: 94px 145px; }
@@ -107,31 +110,39 @@ h1:focus { outline: none; }
 .pip-clap-left { transform-origin: 87px 109px; }
 .pip-clap-right { transform-origin: 167px 110px; }
 
-/* Anticipate, take off, land, then clap three times in sync with the rays. */
-.celebrate .pip-flight { animation: pip-flight 2.05s ease-in-out both; }
-.celebrate .pip-ground { animation: pip-shadow 1.12s ease-out both; }
-.celebrate .pip-tail { animation: pip-tail .20s .12s ease-in-out 4 alternate; }
-.celebrate .pip-feet { animation: pip-tuck 1.08s ease-in-out; }
-.celebrate .pip-near-wing { animation: pip-wing .20s .12s ease-in-out 4, pip-hide .84s 1.12s linear; }
-.celebrate .pip-far-wing { animation: pip-far-wing .20s .12s ease-in-out 4; }
-.celebrate .pip-eye { animation: pip-happy .84s 1.12s ease-in-out; }
-.celebrate .pip-clap { animation: pip-show .84s 1.12s linear; }
-.celebrate .pip-clap-left { animation: pip-clap-left .28s 1.12s ease-in-out 3; }
-.celebrate .pip-clap-right { animation: pip-clap-right .28s 1.12s ease-in-out 3; }
-.celebrate .pip-clap-rays { animation: pip-rays .28s 1.12s ease-out 3; }
+/* The outer sprite follows its flight path while these layers pose the bird. */
+.is-flying .pip-flight { animation: pip-glide 1.05s ease-in-out; }
+.is-flying .pip-tail { animation: pip-tail .20s .12s ease-in-out 4 alternate; }
+.is-flying .pip-feet { animation: pip-tuck 1.05s ease-in-out; }
+.is-flying .pip-near-wing { animation: pip-wing .20s .12s ease-in-out 4; }
+.is-flying .pip-far-wing { animation: pip-far-wing .20s .12s ease-in-out 4; }
+.is-cheering .pip-flight { animation: pip-celebration 2.05s ease-in-out both; }
+.is-cheering .pip-near-wing { animation: pip-wing .20s .12s ease-in-out 4, pip-hide .84s 1.12s linear; }
+.is-cheering .pip-eye { animation: pip-happy .84s 1.12s ease-in-out; }
+.is-cheering .pip-clap { animation: pip-show .84s 1.12s linear; }
+.is-cheering .pip-clap-left { animation: pip-clap-left .28s 1.12s ease-in-out 3; }
+.is-cheering .pip-clap-right { animation: pip-clap-right .28s 1.12s ease-in-out 3; }
+.is-cheering .pip-clap-rays { animation: pip-rays .28s 1.12s ease-out 3; }
 .celebrate .spark { animation: twinkle .34s .22s ease-in-out 4 alternate; }
-@keyframes pip-flight {
+@keyframes pip-glide {
   0%, 100% { transform: rotate(-5deg); }
-  7% { transform: translateY(5px) rotate(-12deg) scale(1.09,.86); }
-  20% { transform: translate(min(11vw, 118px), -17dvh) rotate(-21deg) scale(.98,1.04); }
-  35% { transform: translate(min(27vw, 295px), -23dvh) rotate(11deg); }
-  45% { transform: translate(min(12vw, 125px), -10dvh) rotate(18deg); }
-  55% { transform: translateY(4px) rotate(-4deg) scale(1.10,.87); }
-  61% { transform: translateY(-7px) rotate(-8deg) scale(.98,1.04); }
-  68%, 82%, 95% { transform: rotate(-4deg); }
-  74%, 88% { transform: translateY(-5px) rotate(-8deg) scale(.99,1.025); }
+  10% { transform: rotate(-12deg) scale(1.07,.89); }
+  31% { transform: rotate(-19deg) scale(.98,1.03); }
+  55% { transform: rotate(-2deg); }
+  85% { transform: rotate(13deg); }
+  97% { transform: rotate(-2deg) scale(1.05,.92); }
 }
-@keyframes pip-shadow { 25%, 65% { opacity: .32; transform: scale(.64,.75); } }
+@keyframes pip-celebration {
+  0%, 100% { transform: rotate(-5deg); }
+  5% { transform: rotate(-12deg) scale(1.07,.89); }
+  16% { transform: rotate(-19deg) scale(.98,1.03); }
+  28% { transform: rotate(-2deg); }
+  44% { transform: rotate(13deg); }
+  52% { transform: rotate(-2deg) scale(1.08,.88); }
+  62%, 76%, 89% { transform: translateY(-5px) rotate(-8deg) scale(.99,1.025); }
+  68%, 82%, 95% { transform: rotate(-5deg); }
+}
+@keyframes pip-hover { 50% { transform: translateY(-6px) rotate(-1deg); } }
 @keyframes pip-blink { 0%, 91%, 96%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.13); } }
 @keyframes pip-happy { 10%, 85% { transform: scaleY(.3); } }
 @keyframes pip-tail { to { transform: rotate(13deg); } }
