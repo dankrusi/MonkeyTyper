@@ -1,7 +1,8 @@
 ﻿import '@fontsource-variable/outfit';
 import '@fontsource-variable/fredoka';
 import './style.css';
-import bird from '/bird.svg?url';
+import bird from './pip.svg?url';
+import pip from './pip.svg?raw';
 import { builtins, type Dictionary } from './dictionaries';
 import { icon } from './icons';
 import { mountKeyboard } from './keyboard';
@@ -33,6 +34,7 @@ let opener: HTMLButtonElement | null = null;
 
 const dictionaries = () => [...builtins, ...custom];
 const word = () => selected.words[wordIndex];
+const celebrationTime = 2200;
 
 $('#app').innerHTML = `
   <main>
@@ -52,9 +54,9 @@ $('#app').innerHTML = `
           <span class="word-emoji" id="word-emoji" aria-hidden="true"></span>
           <div id="word" class="word"></div>
         </div>
-        <div class="pip" aria-hidden="true"><div class="pip-ground"></div><img alt="" src="${bird}"><span class="clap">👏</span></div>
+        <div class="pip" aria-hidden="true"><div class="pip-ground"></div><div class="pip-flight">${pip}</div></div>
         <span class="sr-only" id="announcement" role="status"></span>
-        <input id="touch-input" class="sr-only" type="text" tabindex="-1" aria-label="Type the practice word" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <input id="touch-input" class="sr-only" type="text" tabindex="-1" aria-label="Type the practice word" enterkeyhint="next" autocomplete="off" autocapitalize="off" spellcheck="false">
         <div id="keyboard" class="keyboard" hidden></div>
       </section>
       <section class="notepad" id="free" hidden aria-label="FreeType">
@@ -115,6 +117,22 @@ function resetWord() {
   $('#announcement').textContent = `Type ${word().text}.`;
 }
 
+function nextWord() {
+  wordIndex = (wordIndex + 1) % selected.words.length;
+  resetWord();
+}
+
+function eraseLetter() {
+  clearTimeout(nextTimer);
+  clearTimeout(errorTimer);
+  if (position) position--;
+  completed = false;
+  wrong = '';
+  renderWord();
+  const expected = lettersOf(word().text)[position];
+  $('#announcement').textContent = `Try ${expected === ' ' ? 'Space' : expected}.`;
+}
+
 function typeKey(raw: string) {
   if (completed || mode !== 'practice') return;
   const key = normalize(raw);
@@ -123,7 +141,8 @@ function typeKey(raw: string) {
   if (key !== chars[position]) {
     wrong = key;
     renderWord();
-    errorTimer = setTimeout(() => { wrong = ''; renderWord(); }, 240);
+    $('#announcement').textContent = `Try ${chars[position] === ' ' ? 'Space' : chars[position]}.`;
+    errorTimer = setTimeout(() => { wrong = ''; renderWord(); }, 450);
     return;
   }
   wrong = '';
@@ -131,10 +150,7 @@ function typeKey(raw: string) {
   renderWord();
   if (completed) {
     $('#announcement').textContent = `Well done! You typed ${word().text}.`;
-    nextTimer = setTimeout(() => {
-      wordIndex = (wordIndex + 1) % selected.words.length;
-      resetWord();
-    }, 1800);
+    nextTimer = setTimeout(nextWord, celebrationTime);
   }
 }
 
@@ -190,7 +206,18 @@ document.addEventListener('keydown', (event) => {
     backToMenu();
     return;
   }
-  if (mode !== 'practice' || event.target === touch || event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.repeat) return;
+  if (mode !== 'practice' || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+  if (event.key === 'Backspace') {
+    event.preventDefault();
+    eraseLetter();
+    return;
+  }
+  if (event.key === 'Enter' && !(event.target as HTMLElement | null)?.closest('button')) {
+    event.preventDefault();
+    if (!event.repeat) nextWord();
+    return;
+  }
+  if (event.target === touch || event.repeat) return;
   if (event.key === ' ' && event.target === $('#back')) return;
   if (lettersOf(event.key).length !== 1) return;
   event.preventDefault();
@@ -207,6 +234,14 @@ const readTouch = () => {
 };
 touch.addEventListener('input', (event) => { if (!(event as InputEvent).isComposing) readTouch(); });
 touch.addEventListener('compositionend', readTouch);
+touch.addEventListener('beforeinput', (event) => {
+  if (event.isComposing || mode !== 'practice') return;
+  if (event.inputType === 'deleteContentBackward' || event.inputType === 'insertLineBreak' || event.inputType === 'insertParagraph') {
+    event.preventDefault();
+    if (event.inputType === 'deleteContentBackward') eraseLetter();
+    else nextWord();
+  }
+});
 
 pad.value = read('notepad', '');
 pad.addEventListener('input', () => save('notepad', pad.value));

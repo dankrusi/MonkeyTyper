@@ -74,33 +74,75 @@ h1:focus { outline: none; }
   display: flex; justify-content: center; gap: calc(var(--size) * .11); max-width: 100%;
 }
 .letter {
-  text-align: center; display: grid; place-items: center; min-width: 0; width: calc(var(--size) * .87);
+  position: relative; text-align: center; display: grid; place-items: center; min-width: 0; width: calc(var(--size) * .87);
   padding-bottom: .08em; font: 600 var(--size)/1 var(--heading); color: transparent;
   -webkit-text-stroke: clamp(1px, .2vw, 2px) #8e9c8b; border-bottom: clamp(2px, .33vw, 5px) solid #aebaab; border-radius: 3px;
 }
 .letter.current { color: #f6edff; -webkit-text-stroke-color: #7952c4; border-color: #8e63d7; }
 .letter.solid { color: #49336f; border-color: #776298; -webkit-text-stroke: 0; }
 .letter.space-letter { font-size: calc(var(--size) * .54); }
-.letter.wrong { border-color: #bd5757; animation: shake .24s ease-in-out; }
-@keyframes shake { 30% { transform: translateX(-3px); } 70% { transform: translateX(3px); } }
+.letter.wrong {
+  color: #fff2ed; -webkit-text-stroke-color: #b23d51; border-color: #b23d51;
+  background: #f6cfd48c; border-radius: 12px 12px 4px 4px; animation: shake .28s ease-out;
+}
+.letter.wrong::after {
+  content: '×'; position: absolute; right: -.14em; top: -.45em; display: grid; place-items: center;
+  width: 1.35em; height: 1.35em; font: 620 clamp(11px, calc(var(--size) * .27), 26px)/1 var(--heading);
+  color: #fff; -webkit-text-stroke: 0; background: #b23d51; border-radius: 50%;
+}
+@keyframes shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 .spark { color: #829d68; position: absolute; user-select: none; line-height: 1; }
 .spark-one { top: 26%; right: 27%; font-size: clamp(17px, 2.5vw, 35px); }
 .spark-two { top: 43%; right: 12%; font-size: clamp(19px, 3vw, 41px); color: #95ad79; }
 .spark-three { top: 33%; left: 19%; font-size: clamp(13px, 1.8vw, 22px); color: #9cab7c; }
 .pip { width: clamp(96px, 20vw, 238px); position: absolute; bottom: clamp(14px, 5dvh, 54px); left: clamp(13px, 6vw, 84px); z-index: 2; pointer-events: none; }
-.pip img { width: 100%; display: block; position: relative; transform: rotate(-5deg); }
+.pip-flight { position: relative; transform: rotate(-5deg); transform-origin: 45% 92%; }
+.pip-flight svg { width: 100%; display: block; overflow: visible; }
 .pip-ground { background: #a3ba914a; width: 70%; height: 8%; position: absolute; border-radius: 50%; bottom: 2%; left: 12%; }
-.clap { display: none; position: absolute; bottom: 30%; left: 88%; font-size: clamp(24px, 4vw, 48px); }
-.celebrate .pip img { animation: fly 1.5s ease-in-out both; }
-.celebrate .clap { display: block; animation: clapping .23s ease-in-out 6 alternate; }
-.celebrate .spark { animation: twinkle .6s ease-in-out 2 alternate; }
-@keyframes fly {
-  16% { transform: translate(6vw,-8dvh) rotate(-19deg); }
-  39% { transform: translate(30vw,-26dvh) rotate(13deg) scale(.87); }
-  60% { transform: translate(52vw,-17dvh) rotate(-12deg) scaleX(-1); }
-  83% { transform: translate(9vw,-6dvh) rotate(8deg); }
+.pip-eye { transform-origin: 149px 70px; animation: pip-blink 7s ease-in-out infinite; }
+.pip-tail { transform-origin: 65px 102px; }
+.pip-feet { transform-origin: 94px 145px; }
+.pip-near-wing { transform-origin: 84px 105px; }
+.pip-far-wing { transform-origin: 153px 103px; }
+.pip-clap-left { transform-origin: 87px 109px; }
+.pip-clap-right { transform-origin: 167px 110px; }
+
+/* Anticipate, take off, land, then clap three times in sync with the rays. */
+.celebrate .pip-flight { animation: pip-flight 2.05s ease-in-out both; }
+.celebrate .pip-ground { animation: pip-shadow 1.12s ease-out both; }
+.celebrate .pip-tail { animation: pip-tail .20s .12s ease-in-out 4 alternate; }
+.celebrate .pip-feet { animation: pip-tuck 1.08s ease-in-out; }
+.celebrate .pip-near-wing { animation: pip-wing .20s .12s ease-in-out 4, pip-hide .84s 1.12s linear; }
+.celebrate .pip-far-wing { animation: pip-far-wing .20s .12s ease-in-out 4; }
+.celebrate .pip-eye { animation: pip-happy .84s 1.12s ease-in-out; }
+.celebrate .pip-clap { animation: pip-show .84s 1.12s linear; }
+.celebrate .pip-clap-left { animation: pip-clap-left .28s 1.12s ease-in-out 3; }
+.celebrate .pip-clap-right { animation: pip-clap-right .28s 1.12s ease-in-out 3; }
+.celebrate .pip-clap-rays { animation: pip-rays .28s 1.12s ease-out 3; }
+.celebrate .spark { animation: twinkle .34s .22s ease-in-out 4 alternate; }
+@keyframes pip-flight {
+  0%, 100% { transform: rotate(-5deg); }
+  7% { transform: translateY(5px) rotate(-12deg) scale(1.09,.86); }
+  20% { transform: translate(min(11vw, 118px), -17dvh) rotate(-21deg) scale(.98,1.04); }
+  35% { transform: translate(min(27vw, 295px), -23dvh) rotate(11deg); }
+  45% { transform: translate(min(12vw, 125px), -10dvh) rotate(18deg); }
+  55% { transform: translateY(4px) rotate(-4deg) scale(1.10,.87); }
+  61% { transform: translateY(-7px) rotate(-8deg) scale(.98,1.04); }
+  68%, 82%, 95% { transform: rotate(-4deg); }
+  74%, 88% { transform: translateY(-5px) rotate(-8deg) scale(.99,1.025); }
 }
-@keyframes clapping { to { transform: rotate(-17deg) scale(1.29); } }
+@keyframes pip-shadow { 25%, 65% { opacity: .32; transform: scale(.64,.75); } }
+@keyframes pip-blink { 0%, 91%, 96%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.13); } }
+@keyframes pip-happy { 10%, 85% { transform: scaleY(.3); } }
+@keyframes pip-tail { to { transform: rotate(13deg); } }
+@keyframes pip-tuck { 26%, 72% { transform: translateY(-8px) scaleY(.72); } }
+@keyframes pip-wing { 35% { transform: rotate(65deg) scale(1.06); } 75% { transform: rotate(-35deg); } }
+@keyframes pip-far-wing { 0%, 100% { opacity: .85; } 45% { transform: rotate(-46deg); opacity: 1; } 80% { transform: rotate(26deg); opacity: .85; } }
+@keyframes pip-hide { from,to { opacity: 0; } }
+@keyframes pip-show { from,to { opacity: 1; } }
+@keyframes pip-clap-left { 0%, 100% { transform: rotate(-22deg) translateX(-2px); } 48% { transform: translateX(4px); } }
+@keyframes pip-clap-right { 0%, 100% { transform: rotate(26deg) translateX(3px); } 48% { transform: translateX(-4px); } }
+@keyframes pip-rays { 0%, 43%, 100% { opacity: 0; transform: translateY(2px); } 50%, 64% { opacity: 1; } 84% { opacity: .33; transform: translateY(-5px); } }
 @keyframes twinkle { to { transform: scale(1.8) rotate(15deg); color: #7952c4; } }
 
 /* Hidden keyboard styles are retained for a future practice mode. */
@@ -144,7 +186,4 @@ dialog::backdrop { background: #26203c64; backdrop-filter: blur(3px); }
 @media (max-width: 450px) {
   .dictionary-item { gap: 7px; padding: 7px; min-height: 58px; }
   .dictionary-icon { width: 34px; height: 34px; font-size: 20px; border-radius: 8px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; }
 }
