@@ -2,22 +2,18 @@
 
 A local typing playground for kids, built with Vite, TypeScript, and plain CSS.
 
-## Start
-
 ```sh
 pnpm install
 pnpm dev
 ```
 
-Open http://127.0.0.1:42424. Pick a dictionary, then type the highlighted letters on a physical keyboard or tap the onscreen keys. The top-right button opens fullscreen practice. Free type opens a large notepad.
+Open http://127.0.0.1:42424 and pick a dictionary to start fullscreen practice, or choose **FreeType** for a blank notepad. Press Escape or use the back arrow to return to the picker.
 
-Open Settings to create or edit a dictionary. Enter one word per line, with an optional emoji after a comma. Custom dictionaries, the daily word count, and the notepad stay in this browser.
-
-## Verify
+Use the gear on the picker to manage custom dictionaries. Enter one word per line, with an optional emoji after a comma. Custom dictionaries and the FreeType draft stay in this browser.
 
 ```sh
 pnpm build
 pnpm test
 ```
 
-The browser tests use an installed copy of Google Chrome in headless mode.
+Tests use an installed copy of Google Chrome in headless mode.
