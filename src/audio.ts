@@ -4,6 +4,8 @@ import type { VoiceRequest, VoiceResponse } from './voice.worker';
 
 export type VoiceStatus = 'idle' | 'loading' | 'ready' | 'fallback';
 type VoiceClip = Extract<VoiceResponse, { type: 'audio' }>;
+const wordPause = 600;
+const spellingPause = 250;
 
 // A single lazy worker keeps the selected language's model warm between dictionaries.
 class VoiceModel {
@@ -187,14 +189,41 @@ export class GameAudio {
     this.note(523.25, 0, .28, .045);
     this.note(659.25, .1, .28, .04);
     this.note(783.99, .2, .38, .035);
-    return this.enqueue(wordPrompt(word, this.language));
+    const signal = this.controller.signal;
+    const reading = this.enqueue(wordPrompt(word, this.language));
+    // Let the completed word settle before the next word appears and speaks.
+    return this.enabled ? reading.then(() => this.pause(wordPause, signal)) : reading;
   }
 
-  private enqueue(text: string): Promise<void> {
+  private enqueue(text: string | ReturnType<typeof wordPrompt>): Promise<void> {
     if (!this.enabled) return Promise.resolve();
     const signal = this.controller.signal;
-    this.queue = this.queue.then(() => this.speak(text, signal)).catch(() => {});
+    this.queue = this.queue.then(async () => {
+      if (typeof text === 'string') {
+        await this.speak(text, signal);
+        return;
+      }
+      await this.speak(text[0], signal);
+      await this.pause(wordPause, signal);
+      await this.speak(text[1], signal);
+      await this.pause(spellingPause, signal);
+      await this.speak(text[2], signal);
+    }).catch(() => {});
     return this.queue;
+  }
+
+  // A real, cancellable silence works consistently with Piper and system voices.
+  private pause(duration: number, signal: AbortSignal): Promise<void> {
+    if (signal.aborted) return Promise.resolve();
+    return new Promise((resolve) => {
+      const finish = () => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, duration);
+      signal.addEventListener('abort', finish, { once: true });
+    });
   }
 
   private browserVoice() {

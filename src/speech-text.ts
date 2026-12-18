@@ -23,8 +23,9 @@ export function letterName(key: string, language: Language): string {
   return names[language][letter] ?? key;
 }
 
-export function wordPrompt(word: string, language: Language): string {
+export function wordPrompt(word: string, language: Language) {
   const letters = Array.from(new Intl.Segmenter(language, { granularity: 'grapheme' }).segment(word), ({ segment }) => segment);
   const spokenWord = letters.length === 1 ? letterName(word, language) : word.toLocaleLowerCase(language);
-  return `${spokenWord}. ${letters.map((letter) => letterName(letter, language)).join(', ')}. ${spokenWord}.`;
+  // Separate clips allow deliberate pauses around the spelling.
+  return [`${spokenWord}.`, `${letters.map((letter) => letterName(letter, language)).join(', ')}.`, `${spokenWord}.`] as const;
 }

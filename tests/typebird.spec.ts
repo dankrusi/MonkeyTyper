@@ -206,6 +206,7 @@ test('reads each key and waits for the completed spelling before advancing', asy
         active = utterance;
         spoken.push(`${utterance.lang}: ${utterance.text}`);
         document.documentElement.dataset.spoken = JSON.stringify(spoken);
+        document.documentElement.dataset.spokenAt = String(performance.now());
       },
       cancel: () => { active = undefined; },
     } });
@@ -219,13 +220,27 @@ test('reads each key and waits for the completed spelling before advancing', asy
   await page.getByRole('button', { name: 'Ton', exact: true }).click();
   await page.getByRole('button', { name: 'Tiere', exact: true }).click();
   const spoken = () => page.evaluate(() => JSON.parse(document.documentElement.dataset.spoken ?? '[]') as string[]);
-  const finish = () => page.evaluate(() => window.dispatchEvent(new Event('finish-speech')));
-  const prompt = 'de-DE: fuchs. Eff, Uh, Zeh, Hah, Ess. fuchs.';
-  await expect.poll(spoken).toEqual([prompt]);
+  const finish = () => page.evaluate(() => {
+    const endedAt = performance.now();
+    window.dispatchEvent(new Event('finish-speech'));
+    return endedAt;
+  });
+  const lastSpokenAt = () => page.evaluate(() => Number(document.documentElement.dataset.spokenAt));
+  const word = 'de-DE: fuchs.';
+  const spelling = 'de-DE: Eff, Uh, Zeh, Hah, Ess.';
+  const prompt = [word, spelling, word];
+  await expect.poll(spoken).toEqual([word]);
   await page.keyboard.press('F');
-  await expect.poll(spoken).toEqual([prompt]);
+  await expect.poll(spoken).toEqual([word]);
+  const openingWordEnded = await finish();
+  await page.clock.fastForward(600);
+  await expect.poll(spoken).toEqual([word, spelling]);
+  expect(await lastSpokenAt() - openingWordEnded).toBeGreaterThanOrEqual(599);
   await finish();
-  await expect.poll(spoken).toEqual([prompt, 'de-DE: Eff.']);
+  await page.clock.fastForward(250);
+  await expect.poll(spoken).toEqual(prompt);
+  await finish();
+  await expect.poll(spoken).toEqual([...prompt, 'de-DE: Eff.']);
   await finish();
   await page.keyboard.press('Z');
   await expect.poll(spoken).toContain('de-DE: Zett.');
@@ -235,14 +250,28 @@ test('reads each key and waits for the completed spelling before advancing', asy
     await expect.poll(spoken).toContain(`de-DE: ${name}.`);
     await finish();
   }
-  await expect.poll(spoken).toEqual([prompt, 'de-DE: Eff.', 'de-DE: Zett.', 'de-DE: Uh.', 'de-DE: Zeh.', 'de-DE: Hah.', 'de-DE: Ess.', prompt]);
+  const completedKeys = [...prompt, 'de-DE: Eff.', 'de-DE: Zett.', 'de-DE: Uh.', 'de-DE: Zeh.', 'de-DE: Hah.', 'de-DE: Ess.'];
+  await expect.poll(spoken).toEqual([...completedKeys, word]);
   await page.clock.fastForward(2300);
   await expect(page.locator('#word')).toHaveAttribute('aria-label', 'FUCHS');
+  const completedWordEnded = await finish();
+  await page.clock.fastForward(600);
+  await expect.poll(spoken).toEqual([...completedKeys, word, spelling]);
+  expect(await lastSpokenAt() - completedWordEnded).toBeGreaterThanOrEqual(599);
   await finish();
+  await page.clock.fastForward(250);
+  await expect.poll(spoken).toEqual([...completedKeys, ...prompt]);
+  const finalWordEnded = await finish();
+  await expect(page.locator('#word')).toHaveAttribute('aria-label', 'FUCHS');
+  await page.clock.fastForward(600);
   await expect(page.locator('#word')).toHaveAttribute('aria-label', 'KATZE');
-  await expect.poll(spoken).toContain('de-DE: katze. Kah, Ah, Teh, Zett, Eh. katze.');
+  await expect.poll(spoken).toContain('de-DE: katze.');
+  expect(await lastSpokenAt() - finalWordEnded).toBeGreaterThanOrEqual(599);
   await page.locator('#back').click();
   await page.getByRole('button', { name: 'English' }).click();
   await page.getByRole('button', { name: 'Animals' }).click();
-  await expect.poll(spoken).toContain('en-US: fox. eff, oh, ex. fox.');
+  await expect.poll(spoken).toContain('en-US: fox.');
+  await finish();
+  await page.clock.fastForward(600);
+  await expect.poll(spoken).toContain('en-US: eff, oh, ex.');
 });
