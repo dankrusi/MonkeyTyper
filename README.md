@@ -22,6 +22,8 @@ PIP
 
 Use **EN / DE** on the picker to switch between English and German practice words. No account or backend is needed. Your language choice, custom dictionaries, and FreeType draft stay in your browser.
 
+Typebird reads each word, spells it aloud, and repeats it at the beginning and end of a practice word. It also names the keys you type and plays soft musical feedback. Use the speaker button to mute or enable sound. Piper's neural voice loads when you enter a dictionary, with a one-time download of about 63 MB per language. The model runs locally in a Web Worker and is cached in the browser. A matching installed system voice can read prompts while the model loads.
+
 ## Run locally
 
 With Node.js 24 and pnpm installed, run:

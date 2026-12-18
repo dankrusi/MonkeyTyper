@@ -9,13 +9,17 @@
   --paper: #fffefa;
   --purple: #6945b9;
   --heading: "Fredoka Variable", sans-serif;
+  /* The fingertip is the precise click point on the oversized glove. */
+  --hand-cursor: url('./hand-cursor.svg') 18 4;
+  cursor: var(--hand-cursor), auto;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-width: 300px; }
 h1, h2, h3, p { margin: 0; }
 button, input, textarea { font: inherit; color: inherit; }
-button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button { cursor: var(--hand-cursor), pointer; -webkit-tap-highlight-color: transparent; }
+input, textarea { cursor: text; }
 button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #8060d1; outline-offset: 3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; clip: rect(0,0,0,0); overflow: hidden; white-space: nowrap; border: 0; padding: 0; }
 .ph { display: inline-flex; flex: 0 0 auto; vertical-align: middle; }
@@ -54,11 +58,29 @@ h1:focus { outline: none; }
 .shade-4 .dictionary-icon { background: #e3edf9; }
 .free-choice .dictionary-icon { background: #f0e5f8; color: #6945a9; }
 
-.session { position: relative; min-height: 100dvh; }
-.back {
-  position: absolute; z-index: 3; left: clamp(12px, 3vw, 30px); top: clamp(12px, 3vw, 30px);
-  background: #fffefaed; border-color: #dedccc;
+.session {
+  --back-size: 64px;
+  --back-offset: clamp(12px, 3vw, 30px);
+  position: relative; min-height: 100dvh;
 }
+.back {
+  position: absolute; z-index: 3; left: var(--back-offset); top: var(--back-offset);
+  width: var(--back-size); height: var(--back-size); font-size: 32px; border-radius: 19px;
+  background: #fffefaed; border-color: #dedccc;
+  box-shadow: 0 3px 0 #dedccc;
+}
+.session-audio {
+  position: absolute; z-index: 3; top: var(--back-offset); right: var(--back-offset);
+  display: flex; align-items: center; gap: 10px;
+}
+.session-sound {
+  width: var(--back-size); height: var(--back-size); font-size: 29px; border-radius: 19px;
+  background: #fffefaed; border-color: #dedccc; box-shadow: 0 3px 0 #dedccc;
+}
+#voice-status {
+  max-width: 140px; color: #625d72; font-size: .8rem; text-align: right;
+}
+[data-sound][aria-pressed="false"] { color: #85778f; }
 .stage {
   min-height: 100dvh; position: relative; isolation: isolate; overflow: hidden; container-type: inline-size;
   background-color: #e6f0dd;
@@ -171,9 +193,13 @@ h1:focus { outline: none; }
 .key.mistake { background: #fbe2e3; border-color: #ddaaae; }
 .space-key { flex-basis: 190px; }
 
-.notepad { min-height: 100dvh; padding: clamp(65px, 9dvh, 95px) clamp(14px, 8vw, 120px) clamp(14px, 4vw, 60px); }
+.notepad {
+  /* Leave enough room for the back button above the typing area. */
+  --notepad-top: calc(var(--back-offset) + var(--back-size) + 12px);
+  min-height: 100dvh; padding: var(--notepad-top) clamp(14px, 8vw, 120px) clamp(14px, 4vw, 60px);
+}
 #pad {
-  display: block; resize: none; width: 100%; min-height: calc(100dvh - clamp(65px, 9dvh, 95px) - clamp(14px, 4vw, 60px));
+  display: block; resize: none; width: 100%; min-height: calc(100dvh - var(--notepad-top) - clamp(14px, 4vw, 60px));
   height: 0; border: 1px solid #e3dbef; border-radius: 19px;
   background: repeating-linear-gradient(#fcfaff 0 47px, #eee6f8 47px 48px) 0 13px;
   color: var(--ink); padding: 13px clamp(13px, 3vw, 36px); font: 480 clamp(23px, 3vw, 34px)/48px var(--heading);

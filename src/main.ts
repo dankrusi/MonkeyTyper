@@ -8,6 +8,7 @@ import { icon } from './icons';
 import { mountKeyboard } from './keyboard';
 import { mountPip } from './pip';
 import { locales, type Language } from './locales';
+import { GameAudio } from './audio';
 
 const safe = (value: string) => value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 const read = <T,>(name: string, fallback: T): T => {
@@ -22,7 +23,8 @@ const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 const lettersOf = (text: string) => Array.from(segmenter.segment(text), ({ segment }) => segment);
 const normalize = (text: string) => text.normalize('NFC').replaceAll('ß', 'ẞ').toUpperCase();
 
-let language: Language = read<string>('language', 'en') === 'de' ? 'de' : 'en';
+// German is the starting language, with explicit language choices remembered.
+let language: Language = read<string>('language', 'de') === 'en' ? 'en' : 'de';
 let custom = read<Dictionary[]>('dictionaries', []);
 let selected = builtins[language][0];
 let mode: 'menu' | 'practice' | 'free' = 'menu';
@@ -30,6 +32,8 @@ let wordIndex = 0;
 let position = 0;
 let completed = false;
 let wrong = '';
+let wordVersion = 0;
+let soundEnabled = read('sound', true);
 let nextTimer: ReturnType<typeof setTimeout> | undefined;
 let errorTimer: ReturnType<typeof setTimeout> | undefined;
 let editing: string | undefined;
@@ -48,6 +52,7 @@ $('#app').innerHTML = `
           <button type="button" data-language="en" lang="en" aria-label="English">EN</button>
           <button type="button" data-language="de" lang="de" aria-label="Deutsch">DE</button>
         </div>
+        <button class="icon-button" data-sound type="button"></button>
         <button class="icon-button" id="settings" type="button">${icon('gear-six')}</button>
       </div>
       <div class="picker">
@@ -58,6 +63,10 @@ $('#app').innerHTML = `
     </section>
     <section id="session" class="session" hidden>
       <button type="button" id="back" class="icon-button back">${icon('arrow-left')}</button>
+      <div class="session-audio">
+        <span id="voice-status" hidden></span>
+        <button class="icon-button session-sound" data-sound type="button"></button>
+      </div>
       <section id="practice" class="stage" tabindex="-1">
         <span class="spark spark-one" aria-hidden="true">✦</span><span class="spark spark-two" aria-hidden="true">✧</span><span class="spark spark-three" aria-hidden="true">✦</span>
         <div class="word-area" id="word-area">
@@ -94,6 +103,32 @@ const pad = $<HTMLTextAreaElement>('#pad');
 const birdMotion = mountPip($('#practice'), $('.pip'));
 // Kept hidden for now so the physical keyboard is the focus of the game.
 const keyboard = mountKeyboard($('#keyboard'), typeKey);
+const audio = new GameAudio(renderAudio);
+audio.setEnabled(soundEnabled);
+
+function renderAudio() {
+  const t = copy();
+  document.querySelectorAll<HTMLButtonElement>('[data-sound]').forEach((button) => {
+    button.innerHTML = icon(soundEnabled ? 'speaker-high' : 'speaker-slash');
+    button.setAttribute('aria-label', t.sound);
+    button.setAttribute('aria-pressed', String(soundEnabled));
+    button.title = t.sound;
+  });
+  const status = $('#voice-status');
+  status.textContent = audio.status === 'loading' ? t.voiceLoading : audio.status === 'fallback' ? (audio.hasSystemVoice ? t.voiceFallback : t.voiceUnavailable) : '';
+  status.hidden = !soundEnabled || !status.textContent;
+}
+
+document.querySelectorAll('[data-sound]').forEach((button) => button.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  save('sound', soundEnabled);
+  audio.setEnabled(soundEnabled);
+  if (soundEnabled && mode !== 'menu') {
+    audio.begin(language);
+    if (mode === 'practice' && !completed) audio.prompt(word().text);
+  }
+  renderAudio();
+}));
 
 function renderLanguage() {
   const t = copy();
@@ -117,6 +152,7 @@ function renderLanguage() {
   $<HTMLTextAreaElement>('#dict-words').placeholder = t.examples;
   $('#new-dict').textContent = t.cancel;
   $('#save-dict').textContent = t.save;
+  renderAudio();
   renderDictionaryList();
 }
 
@@ -152,6 +188,7 @@ function renderWord() {
 }
 
 function resetWord() {
+  wordVersion++;
   clearTimeout(nextTimer);
   clearTimeout(errorTimer);
   completed = false;
@@ -160,6 +197,7 @@ function resetWord() {
   birdMotion.stopCheer();
   renderWord();
   $('#announcement').textContent = copy().type(word().text);
+  audio.prompt(word().text);
 }
 
 function nextWord(skip = false) {
@@ -169,6 +207,8 @@ function nextWord(skip = false) {
 }
 
 function eraseLetter() {
+  wordVersion++;
+  audio.stop();
   clearTimeout(nextTimer);
   clearTimeout(errorTimer);
   if (position) position--;
@@ -185,6 +225,7 @@ function typeKey(raw: string) {
   const key = normalize(raw);
   const chars = lettersOf(word().text);
   clearTimeout(errorTimer);
+  audio.key(key, key === chars[position]);
   if (key !== chars[position]) {
     wrong = key;
     renderWord();
@@ -198,7 +239,14 @@ function typeKey(raw: string) {
   if (completed) {
     birdMotion.fly(true);
     $('#announcement').textContent = copy().done(word().text);
-    nextTimer = setTimeout(nextWord, celebrationTime);
+    // Keep the celebration visible until its spoken word and spelling have finished.
+    const version = wordVersion;
+    const speech = audio.complete(word().text);
+    nextTimer = setTimeout(() => {
+      void speech.then(() => {
+        if (completed && mode === 'practice' && version === wordVersion) nextWord();
+      });
+    }, celebrationTime);
   }
 }
 
@@ -208,6 +256,7 @@ function start(dict?: Dictionary) {
   $('#session').hidden = false;
   $('#practice').hidden = !dict;
   $('#free').hidden = !!dict;
+  audio.begin(language);
 
   // Request fullscreen from the original click or key activation. A browser
   // that disallows fullscreen still gets the same edge-to-edge session layout.
@@ -223,16 +272,18 @@ function start(dict?: Dictionary) {
   }
 }
 
-function backToMenu(exitFullscreen = true) {
+// Both the picker and the practice sessions share the fullscreen document.
+function backToMenu() {
   if (mode === 'menu') return;
   mode = 'menu';
+  wordVersion++;
+  audio.stop();
   clearTimeout(nextTimer);
   clearTimeout(errorTimer);
   touch.value = '';
   $('#session').hidden = true;
   $('#menu').hidden = false;
   (opener?.isConnected ? opener : $('#menu-title')).focus({ preventScroll: true });
-  if (exitFullscreen && document.fullscreenElement) void document.exitFullscreen().catch(() => {});
 }
 
 $('#dictionary-list').addEventListener('click', (event) => {
@@ -247,7 +298,7 @@ $('#dictionary-list').addEventListener('click', (event) => {
 });
 $('#back').addEventListener('click', () => backToMenu());
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement) backToMenu(false);
+  if (!document.fullscreenElement) backToMenu();
 });
 document.addEventListener('keydown', (event) => {
   if (mode !== 'menu' && event.key === 'Escape') {
@@ -267,7 +318,7 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (event.target === touch || event.repeat) return;
-  if (event.key === ' ' && event.target === $('#back')) return;
+  if (event.key === ' ' && (event.target as HTMLElement | null)?.closest('button')) return;
   if (lettersOf(event.key).length !== 1) return;
   event.preventDefault();
   typeKey(event.key);
@@ -293,7 +344,13 @@ touch.addEventListener('beforeinput', (event) => {
 });
 
 pad.value = read('notepad', '');
-pad.addEventListener('input', () => save('notepad', pad.value));
+pad.addEventListener('input', (event) => {
+  save('notepad', pad.value);
+  const input = event as InputEvent;
+  if (mode === 'free' && input.inputType === 'insertText' && input.data && !input.isComposing) {
+    lettersOf(input.data).forEach((letter) => audio.key(normalize(letter)));
+  }
+});
 
 // Settings stay out of the game and only manage the custom dictionaries.
 function renderManage() {

@@ -15,9 +15,11 @@
     "vite": "^8.4.2"
   },
   "dependencies": {
+    "@diffusionstudio/piper-wasm": "1.0.0",
     "@fontsource-variable/fredoka": "^5.3.1",
     "@fontsource-variable/outfit": "^5.3.1",
-    "@phosphor-icons/core": "^2.1.1"
+    "@phosphor-icons/core": "^2.1.1",
+    "onnxruntime-web": "1.18.0"
   },
   "type": "module",
   "devEngines": {

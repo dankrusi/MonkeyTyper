@@ -1,0 +1,3 @@
+# protobufjs's optional postinstall only checks version compatibility.
+allowBuilds:
+  protobufjs: false
